@@ -94,6 +94,11 @@ except Exception as _tk_error:  # noqa: BLE001
 WEB_DIR = config.APP_DIR / "web"
 CACHE_DIR = config.DATA_DIR / "img-cache"
 SEED_DB = config.APP_DIR / "seed" / "beamhub.db"
+SLOW_IMAGE_HOSTS = ("beamngland.com", "beamngmods.net")
+_IMG_PROXY_WIDTH = 900
+_IMG_PREFETCH: set[str] = set()
+_IMG_PREFETCH_LOCK = threading.Lock()
+
 _IMG_FAILED: dict[str, float] = {}
 _IMG_SLOTS = threading.Semaphore(3)  # не больше трёх загрузок обложек одновременно
 
@@ -150,6 +155,29 @@ def _is_private_host(host: str) -> bool:
     return False
 
 
+
+
+def prefetch_images(urls) -> None:
+    """Заранее скачать обложки в кеш, чтобы карточки не ждали."""
+    todo = []
+    with _IMG_PREFETCH_LOCK:
+        for url in urls:
+            if url and url not in _IMG_PREFETCH:
+                _IMG_PREFETCH.add(url)
+                todo.append(url)
+    if not todo:
+        return
+
+    def work() -> None:
+        for url in todo[:60]:
+            try:
+                proxy_image(url)
+            except Exception:  # noqa: BLE001
+                pass
+
+    threading.Thread(target=work, daemon=True).start()
+
+
 def proxy_image(url: str) -> tuple[bytes, str]:
     from core.http import fetch_bytes
 
@@ -162,7 +190,7 @@ def proxy_image(url: str) -> tuple[bytes, str]:
 
     now = time.time()
     failed_at = _IMG_FAILED.get(url)
-    if failed_at and now - failed_at < 600:
+    if failed_at and now - failed_at < 120:
         raise RuntimeError("Картинка недоступна (пробовали недавно)")
 
     parts = urllib.parse.urlsplit(url)
@@ -171,16 +199,30 @@ def proxy_image(url: str) -> tuple[bytes, str]:
     if not security.resolve_is_public(parts.hostname or ""):
         raise RuntimeError("Адрес картинки ведёт в локальную сеть")
     referer = f"{parts.scheme}://{parts.netloc}/"
-    # beamngland отдаёт картинки очень медленно (~30 КБ за 15 с) — даём запас
-    # и не пускаем больше трёх одновременных загрузок, иначе все упираются в таймаут
-    with _IMG_SLOTS:
+    host = (parts.hostname or "").lower()
+    raw: bytes | None = None
+    if any(host.endswith(slow) for slow in SLOW_IMAGE_HOSTS):
+        # Эти сайты отдают картинки ~1 КБ/с. Тянем через бесплатный wsrv.nl:
+        # он забирает файл со своих серверов и отдаёт уменьшенную копию быстро.
+        proxied = ("https://wsrv.nl/?url=" + urllib.parse.quote(url, safe="")
+                   + f"&w={_IMG_PROXY_WIDTH}&output=jpg&q=85")
         try:
-            raw = fetch_bytes(url, referer=referer, timeout=60, safe=True)
-        except Exception:
-            _IMG_FAILED[url] = now
-            if len(_IMG_FAILED) > 500:
-                _IMG_FAILED.clear()
-            raise
+            raw = fetch_bytes(proxied, timeout=25, safe=True)
+            if len(raw) < 1000:
+                raw = None
+        except Exception as exc:  # noqa: BLE001
+            print(f"[img] wsrv не смог {url[:70]}: {exc}")
+            raw = None
+    if raw is None:
+        # обычные сайты (modsgaming.ru) и запасной путь для медленных
+        with _IMG_SLOTS:
+            try:
+                raw = fetch_bytes(url, referer=referer, timeout=60, safe=True)
+            except Exception:
+                _IMG_FAILED[url] = now
+                if len(_IMG_FAILED) > 500:
+                    _IMG_FAILED.clear()
+                raise
     content_type = "image/jpeg"
     if raw[:8] == b"\x89PNG\r\n\x1a\n":
         content_type, ext = "image/png", ".png"
@@ -404,11 +446,16 @@ class Handler(BaseHTTPRequestHandler):
                                        fresh_only=fresh_only)
                 favorites = db.favorite_ids()
                 dups = db.title_key_counts({m.get("title_key") for m in result["items"]})
+                items = [mod_payload(m, favorites, dups) for m in result["items"]]
+                try:
+                    prefetch_images([m.get("image") for m in items[:48]])
+                except Exception:  # noqa: BLE001
+                    pass
                 self._json({
                     "ok": True,
                     "total": result["total"],
                     "offset": offset,
-                    "items": [mod_payload(m, favorites, dups) for m in result["items"]],
+                    "items": items,
                 })
                 return
             if path == "/api/mod":
