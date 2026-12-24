@@ -262,9 +262,11 @@ class App:
         scroll = ttk.Scrollbar(self.content, orient="vertical", command=self.canvas.yview)
         scroll.grid(row=0, column=1, sticky="ns")
         self.main_scroll = scroll
-        self.canvas.configure(yscrollcommand=scroll.set)
+        self.canvas.configure(yscrollcommand=self._on_canvas_yscroll)
         self.canvas.bind_all("<MouseWheel>", self._on_wheel)
         self._columns = 0
+        self._loading_more = False
+        self._auto_load_pending = False
         self.canvas.bind("<Configure>", self._on_resize, add="+")
         self.page = tk.Frame(self.content, bg=BG)
         self._page_active = False
@@ -1325,9 +1327,9 @@ class App:
             return
         if not getattr(self, "items", None) or not getattr(self, "_cards_frame", None):
             return
-        columns = self._grid_columns()
-        avail = max(480, self.canvas.winfo_width())
-        card_w = max(IMG_W, (avail - CARD_GAP * (columns - 1)) // columns - CARD_GAP)
+        columns = max(1, min(self._grid_columns(), len(self.items)))
+        avail = max(480, self.canvas.winfo_width() - 8)
+        card_w = max(IMG_W, (avail - CARD_GAP * columns) // columns)
         if (columns == getattr(self, "_columns", 0)
                 and card_w == getattr(self, "_card_w", 0)):
             return
@@ -1364,6 +1366,10 @@ class App:
         frame = self._cards_frame if append and self._cards_frame else self._scrollable_frame()
         columns = self._grid_columns()
         self._columns = columns
+        # для маленьких выборок (например, избранное из 3 модов) не оставляем пустую правую часть:
+        # столько колонок, сколько карточек, и они растягиваются на всю ширину
+        columns = max(1, min(columns, len(self.items))) if self.items else columns
+        self._columns = columns
         # перерисовываем все карточки: проще и предсказуемее, чем считать индексы
         for child in frame.winfo_children():
             child.destroy()
@@ -1389,53 +1395,30 @@ class App:
                                           action_text="Обновить каталог", primary=True)
             empty.pack(pady=(88, 40))
             return
-        avail = max(480, self.canvas.winfo_width())
-        card_w = max(IMG_W, (avail - CARD_GAP * (columns - 1)) // columns - CARD_GAP)
+        avail = max(480, self.canvas.winfo_width() - 8)
+        card_w = max(IMG_W, (avail - CARD_GAP * columns) // columns)
         self._card_w = card_w
+        for col in range(columns):
+            frame.grid_columnconfigure(col, weight=1, uniform="catalog_cols")
         for index, item in enumerate(self.items):
             row, col = divmod(index, columns)
             card = self._card(frame, item, card_w)
-            card.grid(row=row, column=col, padx=CARD_GAP // 2, pady=CARD_GAP // 2, sticky="n")
+            card.grid(row=row, column=col, padx=CARD_GAP // 2, pady=CARD_GAP // 2, sticky="nsew")
         more_row = (len(self.items) + columns - 1) // columns
-        pager = tk.Frame(frame, bg=BG)
-        pager.grid(row=more_row, column=0, columnspan=columns, pady=18)
-        page_size = 24
-        pages = max(1, (self.total + page_size - 1) // page_size)
-        current = self.page_no
-
-        def page_button(label: str, target: int, enabled: bool = True) -> None:
-            button = theme.RoundButton(pager, label,
-                                       (lambda: self.goto_page(target)) if enabled else None,
-                                       height=30, width=38, radius=10, font=(FONT, 9),
-                                       variant=("primary" if target == current and enabled
-                                                else "ghost"))
-            button.pack(side="left", padx=2)
-            if not enabled:
-                button.configure(state="disabled")
-
-        if pages > 1:
-            page_button("‹", current - 1, current > 1)
-            first = 1
-            last = pages
-            if pages > 7:
-                first = max(1, current - 2)
-                last = min(pages, first + 4)
-                first = max(1, last - 4)
-            if first > 1:
-                page_button("1", 1)
-                if first > 2:
-                    tk.Label(pager, text="…", bg=BG, fg=DIM, font=(FONT, 9)).pack(side="left")
-            for number in range(first, last + 1):
-                page_button(str(number), number)
-            if last < pages:
-                if last < pages - 1:
-                    tk.Label(pager, text="…", bg=BG, fg=DIM, font=(FONT, 9)).pack(side="left")
-                page_button(str(pages), pages)
-            page_button("›", current + 1, current < pages)
-
+        footer = tk.Frame(frame, bg=BG)
+        footer.grid(row=more_row, column=0, columnspan=columns, pady=18)
         if len(self.items) < self.total:
-            theme.RoundButton(pager, "Показать ещё", self.load_more, height=30, radius=8,
-                              font=(FONT, 9)).pack(side="left", padx=(10, 0))
+            more_text = (f"Показано {len(self.items)} из {self.total} · "
+                         "прокрутите вниз — загрузится ещё")
+            more_color = MUTED
+        else:
+            more_text = f"Показаны все {self.total} {self._plural(self.total, 'мод', 'мода', 'модов')}"
+            more_color = DIM
+        self._more_label = tk.Label(footer, text=more_text, bg=BG, fg=more_color,
+                                    font=(FONT, CAPTION_PX))
+        self._more_label.pack()
+        # после перерисовки проверяем, не упёрлись ли в край: если контента мало — догружаем
+        self.root.after(80, self._check_autoload)
 
     def goto_page(self, page: int) -> None:
         page = max(1, page)
@@ -1471,36 +1454,112 @@ class App:
         self._render_cards(False)
         self.canvas.yview_moveto(0.0)
 
-    def load_more(self) -> None:
-        self.offset = getattr(self, "_page_start", 0) + len(self.items)
-        params = {"q": self.query, "cat": self.category, "sort": self.sort,
-                  "source": self.source, "offset": self.offset, "limit": 24}
-        if self.filter_game.get():
-            params["game"] = "0.40.x"
-        if self.filter_image.get():
-            params["img"] = "1"
-        if self.filter_fav.get():
-            params["fav"] = "1"
-        if self.filter_verified.get():
-            params["verified"] = "1"
-        if self.filter_fresh.get():
-            params["fresh"] = "1"
-        if self.sub and self.sub != "all":
-            params["sub"] = self.sub
+    def _on_canvas_yscroll(self, first, last) -> None:
         try:
-            data = self.api.get("/api/mods", **params)
-        except Exception as exc:  # noqa: BLE001
-            self.set_status(f"Ошибка: {exc}")
-            return
-        self.items.extend(data.get("items", []))
-        self.total = data.get("total", self.total)
-        self.page_no = (len(self.items) + 23) // 24
-        self._render_cards(True)
-        try:
-            self.count_label.configure(text=f"{self.total} {self._plural(self.total, 'мод', 'мода', 'модов')} · стр. {self.page_no}")
+            self.main_scroll.set(first, last)
         except Exception:  # noqa: BLE001
             pass
-        self.root.after(120, lambda: self.canvas.yview_moveto(1.0))
+        if self.view != "catalog" or getattr(self, "_page_active", False):
+            return
+        try:
+            bottom = float(last)
+        except (TypeError, ValueError):
+            return
+        if (bottom >= 0.985 and len(getattr(self, "items", [])) < getattr(self, "total", 0)
+                and not getattr(self, "_loading_more", False)
+                and not getattr(self, "_auto_load_pending", False)):
+            self._auto_load_pending = True
+            self.root.after(140, self._auto_load_more)
+
+    def _check_autoload(self) -> None:
+        """После отрисовки: если полоса прокрутки уже у конца (или контента мало) — догрузить."""
+        if self.view != "catalog" or getattr(self, "_page_active", False):
+            return
+        if getattr(self, "_loading_more", False):
+            return
+        if len(getattr(self, "items", [])) >= getattr(self, "total", 0):
+            return
+        try:
+            _first, last = self.canvas.yview()
+        except Exception:  # noqa: BLE001
+            return
+        if float(last) >= 0.985 and not getattr(self, "_auto_load_pending", False):
+            self._auto_load_pending = True
+            self.root.after(80, self._auto_load_more)
+
+    def _auto_load_more(self) -> None:
+        self._auto_load_pending = False
+        if self.view != "catalog" or getattr(self, "_page_active", False):
+            return
+        if getattr(self, "_loading_more", False):
+            return
+        if len(self.items) >= self.total:
+            return
+        try:
+            _first, last = self.canvas.yview()
+        except Exception:  # noqa: BLE001
+            return
+        if float(last) >= 0.97:
+            self.load_more()
+
+    def _restore_scroll(self, top_px: float) -> None:
+        try:
+            bbox = self.canvas.bbox("all")
+            total = bbox[3] if bbox else 0
+            if total > 0:
+                self.canvas.yview_moveto(max(0.0, min(1.0, top_px / total)))
+        except Exception:  # noqa: BLE001
+            pass
+
+    def load_more(self) -> None:
+        if getattr(self, "_loading_more", False):
+            return
+        if len(self.items) >= self.total:
+            return
+        self._loading_more = True
+        try:
+            try:
+                top_px = float(self.canvas.canvasy(0))
+            except Exception:  # noqa: BLE001
+                top_px = 0.0
+            self.offset = getattr(self, "_page_start", 0) + len(self.items)
+            params = {"q": self.query, "cat": self.category, "sort": self.sort,
+                      "source": self.source, "offset": self.offset, "limit": 24}
+            if self.filter_game.get():
+                params["game"] = "0.40.x"
+            if self.filter_image.get():
+                params["img"] = "1"
+            if self.filter_fav.get():
+                params["fav"] = "1"
+            if self.filter_verified.get():
+                params["verified"] = "1"
+            if self.filter_fresh.get():
+                params["fresh"] = "1"
+            if self.sub and self.sub != "all":
+                params["sub"] = self.sub
+            try:
+                data = self.api.get("/api/mods", **params)
+            except Exception as exc:  # noqa: BLE001
+                self.set_status(f"Ошибка: {exc}")
+                return
+            new_items = data.get("items") or []
+            if not new_items:
+                self.total = min(self.total, len(self.items))
+            else:
+                self.items.extend(new_items)
+                self.total = data.get("total", self.total)
+            self.page_no = max(1, (len(self.items) + 23) // 24)
+            self._render_cards(True)
+            try:
+                self.count_label.configure(
+                    text=f"{self.total} {self._plural(self.total, 'мод', 'мода', 'модов')}")
+            except Exception:  # noqa: BLE001
+                pass
+            # остаёмся на том же месте, новые карточки добавляются ниже
+            self.root.after(90, lambda: self._restore_scroll(top_px))
+            self.root.after(220, self._check_autoload)
+        finally:
+            self._loading_more = False
 
     def _bind_click_tree(self, widget: tk.Misc, callback) -> None:
         """Клик по любому месту плитки, кроме кнопок — у них своё действие."""
@@ -1542,6 +1601,11 @@ class App:
             badge.place(relx=0, rely=1.0, x=10, y=-10, anchor="sw")
             badge.bind("<Enter>", lambda _e, b=badge, s=sources: b.configure(
                 text=f"дубликат · ещё {s}" if s else b.cget("text")))
+        size_text = item.get("size_text") or "вес н/д"
+        size_badge = tk.Label(holder, text=size_text, bg="#0b0d12",
+                              fg=(TEXT if item.get("size_text") else MUTED),
+                              font=(FONT_BOLD, BODY_PX, "bold"), padx=8, pady=3)
+        size_badge.place(relx=1.0, rely=1.0, x=-10, y=-10, anchor="se")
 
         badge_row = tk.Frame(card, bg=PANEL, height=16)
         badge_row.pack(fill="x", padx=12, pady=(10, 0))
@@ -1551,11 +1615,6 @@ class App:
         if self._is_russian(item):
             tk.Label(badge_row, text="RU", bg=SURFACE_3, fg=ACCENT_SOFT_TEXT,
                      font=(FONT_BOLD, 8, "bold"), padx=4).pack(side="left", padx=(6, 0))
-        size = item.get("size_text") or ""
-        if size:
-            tk.Label(badge_row, text=size, bg=PANEL, fg=DIM, font=(FONT, 9),
-                     anchor="e").pack(side="right")
-
         title = item.get("title") or "Без названия"
         label = tk.Label(card, text=title, bg=PANEL, fg=TEXT, font=(FONT_BOLD, 10, "bold"),
                          wraplength=max(120, card_w - display.px(26)), justify="left", anchor="nw", height=2)
