@@ -46,12 +46,6 @@ def log(message: str) -> None:
     stamp = time.strftime("%Y-%m-%d %H:%M:%S")
     line = f"[{stamp}] {message}"
     print(line, flush=True)
-    try:
-        log_file = Path(os.environ.get("LOCALAPPDATA", ".")) / "BeamHub" / "discord_bot.log"
-        with open(log_file, "a", encoding="utf-8") as handle:
-            handle.write(line + "\n")
-    except OSError:
-        pass
 
 
 def load_token() -> str:
@@ -115,8 +109,7 @@ class WebSocket:
         self.send_frame(0x1, json.dumps(obj).encode("utf-8"))
 
     def recv_json(self, timeout: float | None = None):
-        if timeout is not None:
-            self.sock.settimeout(timeout)
+        self.sock.settimeout(timeout)
         fragments = b""
         while True:
             first, second = self._read(2)

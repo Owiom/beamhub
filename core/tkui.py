@@ -4406,6 +4406,10 @@ class App:
                           lambda: self.api.post("/api/open-external",
                                                 {"url": "https://github.com/Owiom/beamhub"}),
                           height=32, radius=10, font=(FONT, BODY_PX)).pack(side="left")
+        theme.RoundButton(share_row, "Discord BeamHub",
+                          lambda: self.api.post("/api/open-external",
+                                                {"url": "https://discord.gg/5VCrrXv9pj"}),
+                          height=32, radius=10, font=(FONT, BODY_PX)).pack(side="left", padx=8)
         theme.RoundButton(share_row, "Поделиться BeamHub", share_link,
                           variant="primary", height=32, radius=10,
                           font=(FONT_BOLD, BODY_PX, "bold")).pack(side="left", padx=8)

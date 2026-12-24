@@ -7,6 +7,7 @@
 [![Release](https://img.shields.io/github/v/release/Owiom/beamhub?style=flat-square)](https://github.com/Owiom/beamhub/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Owiom/beamhub/total?style=flat-square)](https://github.com/Owiom/beamhub/releases)
 [![License](https://img.shields.io/github/license/Owiom/beamhub?style=flat-square)](LICENSE)
+[![Discord](https://img.shields.io/badge/Discord-BeamHub-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/5VCrrXv9pj)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?style=flat-square)](#установка)
 [![Last commit](https://img.shields.io/github/last-commit/Owiom/beamhub?style=flat-square)](https://github.com/Owiom/beamhub/commits/main)
 
