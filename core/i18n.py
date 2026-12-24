@@ -17,6 +17,7 @@ EN: dict[str, str] = {
         "Tap ☆ on a mod card and it will appear here.",
     "ФИЛЬТРЫ": "FILTERS",
     "проверенные": "verified",
+    "свежие": "fresh",
     "с обложкой": "with cover",
     "＋ В сборку": "＋ Add to collection",
     "Такой же мод есть ещё на: ": "Also available on: ",

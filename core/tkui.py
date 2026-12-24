@@ -1256,6 +1256,7 @@ class App:
     def reload(self, append: bool = False) -> None:
         if not append:
             self.offset = 0
+            self._page_start = 0
             self.items = []
             self.page_no = 1
             self._clear()
@@ -1427,7 +1428,8 @@ class App:
     def goto_page(self, page: int) -> None:
         page = max(1, page)
         self.page_no = page
-        self.offset = (page - 1) * 24
+        self._page_start = (page - 1) * 24
+        self.offset = self._page_start
         self.items = []
         self._clear()
         self.count_label.configure(text="загружаю…")
@@ -1456,7 +1458,7 @@ class App:
         self.canvas.yview_moveto(0.0)
 
     def load_more(self) -> None:
-        self.offset = len(self.items)
+        self.offset = getattr(self, "_page_start", 0) + len(self.items)
         params = {"q": self.query, "cat": self.category, "sort": self.sort,
                   "source": self.source, "offset": self.offset, "limit": 24}
         if self.filter_game.get():
@@ -1540,7 +1542,7 @@ class App:
 
         title = item.get("title") or "Без названия"
         label = tk.Label(card, text=title, bg=PANEL, fg=TEXT, font=(FONT_BOLD, 10, "bold"),
-                         wraplength=IMG_W - 26, justify="left", anchor="nw", height=2)
+                         wraplength=max(120, card_w - display.px(26)), justify="left", anchor="nw", height=2)
         label.pack(fill="x", padx=12, pady=(5, 1))
 
         meta_bits = []
@@ -3678,10 +3680,6 @@ class App:
                               radius=10, bg=PANEL, fg=TEXT, hover=SURFACE_3, border=LINE,
                               border_hover=BORDER_STRONG,
                               font=(FONT, CAPTION_PX)).pack(side="left", padx=8)
-            theme.RoundButton(sync_row, "Выйти", self.logout, height=30, radius=10,
-                              bg=PANEL, fg=DANGER_TEXT, hover=DANGER_SOFT, border=LINE,
-                              border_hover=DUP_LINE,
-                              font=(FONT, CAPTION_PX)).pack(side="right")
             return
 
         tk.Frame(block, bg=LINE_SOFT, height=1).pack(fill="x", padx=12, pady=(6, 0))
