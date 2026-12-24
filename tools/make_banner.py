@@ -24,7 +24,7 @@ def font(name: str, size: int) -> ImageFont.FreeTypeFont:
 
 
 shot = Image.open(SHOT).convert("RGB")
-shot_w = 700
+shot_w = 660
 shot_h = int(shot_w * shot.height / shot.width)
 shot = shot.resize((shot_w, shot_h), Image.LANCZOS)
 mask = Image.new("L", (shot_w, shot_h), 0)
@@ -37,7 +37,7 @@ d.rounded_rectangle([W - shot_w - 30, (H - shot_h) // 2, W - 30, (H + shot_h) //
 d.text((48, 96), "BeamHub", font=font("Inter-Bold.ttf", 74), fill=(240, 242, 247))
 d.text((50, 186), "моды BeamNG.drive", font=font("Inter-Regular.ttf", 38), fill=(154, 163, 180))
 d.text((50, 268), "БЕЗ ТОРРЕНТОВ", font=font("Inter-Bold.ttf", 52), fill=(255, 122, 26))
-d.text((50, 356), "2 500+ модов · сборки · автоустановка", font=font("Inter-Regular.ttf", 26),
+d.text((50, 356), "2 500+ модов · сборки · автоустановка", font=font("Inter-Regular.ttf", 24),
        fill=(200, 205, 215))
 d.rounded_rectangle([48, 428, 520, 500], 20, fill=(255, 122, 26))
 d.text((78, 444), "github.com/Owiom/beamhub", font=font("Inter-Bold.ttf", 30), fill=(17, 19, 24))
