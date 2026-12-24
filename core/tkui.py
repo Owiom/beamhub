@@ -267,6 +267,7 @@ class App:
         self._columns = 0
         self._loading_more = False
         self._auto_load_pending = False
+        self._infinite = False
         self.canvas.bind("<Configure>", self._on_resize, add="+")
         self.page = tk.Frame(self.content, bg=BG)
         self._page_active = False
@@ -1267,6 +1268,7 @@ class App:
         if not append:
             self.offset = 0
             self._page_start = 0
+            self._infinite = False
             self.items = []
             self.page_no = 1
             self._clear()
@@ -1405,23 +1407,62 @@ class App:
             card = self._card(frame, item, card_w)
             card.grid(row=row, column=col, padx=CARD_GAP // 2, pady=CARD_GAP // 2, sticky="nsew")
         more_row = (len(self.items) + columns - 1) // columns
-        footer = tk.Frame(frame, bg=BG)
-        footer.grid(row=more_row, column=0, columnspan=columns, pady=18)
+        pager = tk.Frame(frame, bg=BG)
+        pager.grid(row=more_row, column=0, columnspan=columns, pady=18)
+        page_size = 24
+        pages = max(1, (self.total + page_size - 1) // page_size)
+        current = self.page_no
+
+        def page_button(label: str, target: int, enabled: bool = True) -> None:
+            button = theme.RoundButton(pager, label,
+                                       (lambda: self.goto_page(target)) if enabled else None,
+                                       height=30, width=38, radius=10, font=(FONT, 9),
+                                       variant=("primary" if target == current and enabled
+                                                else "ghost"))
+            button.pack(side="left", padx=2)
+            if not enabled:
+                button.configure(state="disabled")
+
+        if pages > 1:
+            page_button("‹", current - 1, current > 1)
+            first = 1
+            last = pages
+            if pages > 7:
+                first = max(1, current - 2)
+                last = min(pages, first + 4)
+                first = max(1, last - 4)
+            if first > 1:
+                page_button("1", 1)
+                if first > 2:
+                    tk.Label(pager, text="…", bg=BG, fg=DIM, font=(FONT, 9)).pack(side="left")
+            for number in range(first, last + 1):
+                page_button(str(number), number)
+            if last < pages:
+                if last < pages - 1:
+                    tk.Label(pager, text="…", bg=BG, fg=DIM, font=(FONT, 9)).pack(side="left")
+                page_button(str(pages), pages)
+            page_button("›", current + 1, current < pages)
+
         if len(self.items) < self.total:
-            more_text = (f"Показано {len(self.items)} из {self.total} · "
-                         "прокрутите вниз — загрузится ещё")
-            more_color = MUTED
+            if getattr(self, "_infinite", False):
+                tk.Label(pager, text=f"Лента: показано {len(self.items)} из {self.total} · "
+                                     "прокрутите вниз", bg=BG, fg=MUTED,
+                         font=(FONT, 9)).pack(side="left", padx=(10, 0))
+                theme.RoundButton(pager, "По страницам", self._disable_infinite, height=30,
+                                  radius=8, font=(FONT, 9)).pack(side="left", padx=(10, 0))
+            else:
+                theme.RoundButton(pager, "Показать ещё", self._start_infinite, height=30,
+                                  radius=8, font=(FONT, 9)).pack(side="left", padx=(10, 0))
         else:
-            more_text = f"Показаны все {self.total} {self._plural(self.total, 'мод', 'мода', 'модов')}"
-            more_color = DIM
-        self._more_label = tk.Label(footer, text=more_text, bg=BG, fg=more_color,
-                                    font=(FONT, CAPTION_PX))
-        self._more_label.pack()
-        # после перерисовки проверяем, не упёрлись ли в край: если контента мало — догружаем
+            tk.Label(pager, text=f"Показаны все {self.total} "
+                                 f"{self._plural(self.total, 'мод', 'мода', 'модов')}",
+                     bg=BG, fg=DIM, font=(FONT, 9)).pack(side="left", padx=(10, 0))
+        # после отрисовки: если лента включена и мы у конца — догружаем
         self.root.after(80, self._check_autoload)
 
     def goto_page(self, page: int) -> None:
         page = max(1, page)
+        self._infinite = False
         self.page_no = page
         self._page_start = (page - 1) * 24
         self.offset = self._page_start
@@ -1454,12 +1495,24 @@ class App:
         self._render_cards(False)
         self.canvas.yview_moveto(0.0)
 
+    def _start_infinite(self) -> None:
+        """Кнопка «Показать ещё»: догрузить следующую порцию и включить ленту."""
+        self._infinite = True
+        self.load_more()
+
+    def _disable_infinite(self) -> None:
+        """Вернуться к листанию по страницам."""
+        self._infinite = False
+        self._render_cards(True)
+
     def _on_canvas_yscroll(self, first, last) -> None:
         try:
             self.main_scroll.set(first, last)
         except Exception:  # noqa: BLE001
             pass
         if self.view != "catalog" or getattr(self, "_page_active", False):
+            return
+        if not getattr(self, "_infinite", False):
             return
         try:
             bottom = float(last)
@@ -1474,6 +1527,8 @@ class App:
     def _check_autoload(self) -> None:
         """После отрисовки: если полоса прокрутки уже у конца (или контента мало) — догрузить."""
         if self.view != "catalog" or getattr(self, "_page_active", False):
+            return
+        if not getattr(self, "_infinite", False):
             return
         if getattr(self, "_loading_more", False):
             return
@@ -1490,6 +1545,8 @@ class App:
     def _auto_load_more(self) -> None:
         self._auto_load_pending = False
         if self.view != "catalog" or getattr(self, "_page_active", False):
+            return
+        if not getattr(self, "_infinite", False):
             return
         if getattr(self, "_loading_more", False):
             return
