@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BeamHub — каталог модов BeamNG.drive без торрентов</title>
+<meta name="description" content="BeamHub — бесплатный лаунчер-каталог модов для BeamNG.drive: 2 500+ модов, готовые сборки, автоустановка из «Загрузок», Windows 10/11.">
+<style>
+  :root { --bg:#08090c; --panel:#12141b; --line:#232734; --text:#f0f2f7; --muted:#9aa3b4; --accent:#ff7a1a; --accent-soft:#33200f; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family: "Inter", "Segoe UI", system-ui, sans-serif; line-height:1.55; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 22px; }
+  header { display:flex; align-items:center; gap:12px; padding: 18px 0; }
+  .logo { width:40px; height:40px; border-radius:12px; background:var(--accent); display:grid; place-items:center; color:#170d04; font-weight:800; font-size:20px; }
+  header b { font-size:18px; }
+  header span { color:var(--muted); font-size:13px; display:block; }
+  .hero { display:grid; grid-template-columns: 1.05fr .95fr; gap:34px; align-items:center; padding: 34px 0 46px; }
+  h1 { font-size: clamp(34px, 5vw, 56px); line-height:1.05; margin: 0 0 16px; }
+  h1 em { color: var(--accent); font-style: normal; }
+  p.lead { font-size: 18px; color: var(--muted); margin: 0 0 26px; }
+  .btn { display:inline-block; background: var(--accent); color:#170d04; font-weight:800; padding: 15px 26px; border-radius: 14px; text-decoration:none; font-size: 17px; }
+  .btn.ghost { background: var(--panel); color: var(--text); border:1px solid var(--line); margin-left:10px; }
+  .shot { border-radius: 20px; border:1px solid var(--line); width: 100%; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+  .badges { display:flex; gap:8px; flex-wrap:wrap; margin-top:20px; }
+  .badge { background:var(--panel); border:1px solid var(--line); color:var(--muted); padding:6px 12px; border-radius:999px; font-size:13px; }
+  section { padding: 40px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 30px; margin: 0 0 18px; }
+  .grid { display:grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card { background: var(--panel); border:1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .card b { display:block; margin-bottom:6px; }
+  .card span { color: var(--muted); font-size: 14px; }
+  video { width: 100%; border-radius: 18px; border: 1px solid var(--line); background:#000; }
+  .split { display:grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items:center; }
+  footer { padding: 34px 0 50px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); }
+  a { color: var(--accent); }
+  @media (max-width: 820px) { .hero, .split { grid-template-columns: 1fr; } .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">B</div>
+    <div><b>BeamHub</b><span>каталог модов BeamNG.drive</span></div>
+  </header>
+
+  <div class="hero">
+    <div>
+      <h1>Моды для BeamNG.drive <em>без торрентов</em></h1>
+      <p class="lead">2 500+ модов с трёх сайтов в одном окне. Скачал архив — BeamHub сам подхватит его из «Загрузок», проверит и поставит в игру. Готовые сборки, избранное, обновления, отзывы.</p>
+      <a class="btn" href="https://github.com/Owiom/beamhub/releases/latest">Скачать для Windows</a>
+      <a class="btn ghost" href="https://github.com/Owiom/beamhub">GitHub</a>
+      <div class="badges">
+        <span class="badge">Windows 10 / 11</span>
+        <span class="badge">Портативный</span>
+        <span class="badge">Без установки и Python</span>
+        <span class="badge">Бесплатно и открыто</span>
+      </div>
+    </div>
+    <img class="shot" src="images-108.png" alt="Каталог BeamHub">
+  </div>
+
+  <section>
+    <h2>Что умеет</h2>
+    <div class="grid">
+      <div class="card"><b>2 500+ модов</b><span>modsgaming.ru, beamngland.com, beamngmods.net; категории, поиск, фильтры «проверенные» и «свежие».</span></div>
+      <div class="card"><b>Автоустановка</b><span>Архив скачался в «Загрузки» — BeamHub сам проверит структуру, уберёт лишние обёртки и положит в игру.</span></div>
+      <div class="card"><b>Готовые сборки</b><span>Дрифт, оффроуд, стрит, драг, Форсаж, JDM, русские машины, карты — установка всей сборки одной кнопкой.</span></div>
+      <div class="card"><b>Библиотека и обновления</b><span>Включение/выключение модов, поиск дубликатов по SHA-256, проверка обновлений.</span></div>
+      <div class="card"><b>Сообщество</b><span>Аккаунты, отзывы, комментарии, модерация, статистика и рекомендации.</span></div>
+      <div class="card"><b>4K и HiDPI</b><span>Интерфейс масштабируется под 150–200 %, шрифт Inter, быстрые обложки.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="split">
+      <div>
+        <h2>12 секунд о BeamHub</h2>
+        <p class="lead">Динамичный ролик для TikTok и Shorts: каталог, фильтры, сборки и установка в один клик.</p>
+        <a class="btn" href="promo/beamhub-tiktok-v2.mp4">Смотреть ролик</a>
+      </div>
+      <video controls poster="promo/cover-v2.jpg" src="promo/beamhub-tiktok-v2.mp4"></video>
+    </div>
+  </section>
+
+  <section>
+    <h2>Скриншоты</h2>
+    <img class="shot" src="images-108.png" alt="Каталог модов">
+  </section>
+
+  <footer>
+    BeamHub — неофициальный проект, не связан с BeamNG GmbH. Моды принадлежат их авторам.
+    Лицензия MIT. <a href="https://github.com/Owiom/beamhub">Исходный код на GitHub</a>.
+  </footer>
+</div>
+</body>
+</html>

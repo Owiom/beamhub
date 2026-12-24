@@ -11,6 +11,10 @@ LANG = "ru"
 
 # точные совпадения: строки интерфейса
 EN: dict[str, str] = {
+    "Избранное": "Favorites",
+    "В избранном пока пусто": "No favorites yet",
+    "Нажмите ☆ на карточке мода — он появится здесь.":
+        "Tap ☆ on a mod card and it will appear here.",
     "ФИЛЬТРЫ": "FILTERS",
     "проверенные": "verified",
     "с обложкой": "with cover",

@@ -186,7 +186,7 @@ class App:
         self._styles()
         self._build()
         self.reload()
-        self.refresh_meta()
+        self.root.after(250, self.refresh_meta)
         self.poll_events()
         self.root.after(5000, lambda: self.check_updates(silent=True))
         self.root.after(1500, self._lang_tick)
@@ -1315,7 +1315,10 @@ class App:
         if not getattr(self, "items", None) or not getattr(self, "_cards_frame", None):
             return
         columns = self._grid_columns()
-        if columns == getattr(self, "_columns", 0):
+        avail = max(480, self.canvas.winfo_width())
+        card_w = max(IMG_W, (avail - CARD_GAP * (columns - 1)) // columns - CARD_GAP)
+        if (columns == getattr(self, "_columns", 0)
+                and card_w == getattr(self, "_card_w", 0)):
             return
         self._render_cards(False)
 
@@ -1355,6 +1358,12 @@ class App:
             filtered = bool(self.query or self.filter_game.get() or self.filter_image.get()
                             or self.filter_fav.get() or self.category != "all")
             self._set_header_count("0 модов")
+            if self.view == "favorites":
+                empty = self._empty_state(frame, "В избранном пока пусто",
+                                          "Нажмите ☆ на карточке мода — он появится здесь.",
+                                          "box", compact=True)
+                empty.pack(pady=(88, 40))
+                return
             if filtered:
                 empty = self._empty_state(frame, "Ничего не найдено",
                                           self._catalog_empty_hint(), "search",
@@ -1369,6 +1378,7 @@ class App:
             return
         avail = max(480, self.canvas.winfo_width())
         card_w = max(IMG_W, (avail - CARD_GAP * (columns - 1)) // columns - CARD_GAP)
+        self._card_w = card_w
         for index, item in enumerate(self.items):
             row, col = divmod(index, columns)
             card = self._card(frame, item, card_w)
@@ -4337,6 +4347,25 @@ class App:
             ("Игра", state.get("game_path") or "не найдена"),
             ("Данные", str(state.get("data_dir", ""))),
         ], pady=(0, 16))
+        share_row = tk.Frame(frame, bg=BG)
+        share_row.pack(fill="x", pady=(0, 12))
+
+        def share_link() -> None:
+            link = "https://github.com/Owiom/beamhub"
+            try:
+                self.root.clipboard_clear()
+                self.root.clipboard_append(link)
+            except Exception:  # noqa: BLE001
+                pass
+            self.toast("Ссылка на BeamHub скопирована", "ok")
+
+        theme.RoundButton(share_row, "Открыть на GitHub",
+                          lambda: self.api.post("/api/open-external",
+                                                {"url": "https://github.com/Owiom/beamhub"}),
+                          height=32, radius=10, font=(FONT, BODY_PX)).pack(side="left")
+        theme.RoundButton(share_row, "Поделиться BeamHub", share_link,
+                          variant="primary", height=32, radius=10,
+                          font=(FONT_BOLD, BODY_PX, "bold")).pack(side="left", padx=8)
 
     def save_settings(self) -> None:
         payload = {key: var.get() for key, var in self._setting_vars.items()}
@@ -4554,8 +4583,10 @@ class App:
                     if button.winfo_exists():
                         button.configure(text="★" if state else "☆",
                                          fg="#ffd08a" if state else MUTED)
-                    if self.filter_fav.get():
-                        self.switch("catalog")
+                    if self.view == "favorites":
+                        self.reload()
+                    elif self.filter_fav.get():
+                        self.reload()
                     self.refresh_meta()
 
                 self.root.after(0, apply)
@@ -4670,19 +4701,24 @@ class App:
 
     def refresh_meta(self) -> None:
         def work() -> None:
+            state = None
             try:
                 state = self.api.get("/api/state")
-                self.root.after(0, lambda: self._apply_meta(state))
+            except Exception:  # noqa: BLE001
+                state = None
+            if state is not None:
+                try:
+                    self.root.after(0, lambda s=state: self._apply_meta(s))
+                except Exception:  # noqa: BLE001
+                    pass
+            try:
+                self.root.after(15000, self.refresh_meta)
             except Exception:  # noqa: BLE001
                 pass
-            finally:
-                self.root.after(15000, self.refresh_meta)
         threading.Thread(target=work, daemon=True).start()
 
     def _apply_meta(self, state: dict) -> None:
         mods_dir = state.get("settings", {}).get("mods_dir", "")
-        self._mods_text = self._short_path(mods_dir, 34)
-        self.foot_label.configure(text=self._mods_text or "не выбрана")
         counts = state.get("counts", {})
         self.set_badge("catalog", counts.get("mods", 0))
         self.set_badge("library", counts.get("installed", 0))
