@@ -275,7 +275,7 @@ BeamHub бесплатный и открытый — постить можно �
 | YouTube | Shorts 9:16 | тот же ролик, описание из PROMO-KIT |
 
 Страница-лендинг для GitHub Pages: [`docs/index.html`](docs/index.html).
-Discord-сообщество: **https://discord.gg/UduKxpZNd** · инструкция — [`docs/DISCORD.md`](docs/DISCORD.md).
+Discord-сообщество: **https://discord.gg/5VCrrXv9pj** · инструкция — [`docs/DISCORD.md`](docs/DISCORD.md).
 Готовые тексты, обложки и баннеры: **[docs/PROMO-KIT.md](docs/PROMO-KIT.md)**.
 
 В приложении: **Настройки → О программе → «Поделиться BeamHub»** копирует ссылку, рядом — кнопка GitHub.
@@ -286,4 +286,4 @@ BeamHub — неофициальный проект, не связан с BeamNG
 
 Лицензия — [MIT](LICENSE).
 
-Discord-сообщество: https://discord.gg/UduKxpZNd
+Discord-сообщество: https://discord.gg/5VCrrXv9pj

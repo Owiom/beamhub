@@ -78,3 +78,25 @@ ID сервера: Discord → Настройки сервера → Видже�
 
 Исходник значка для аватара приложения: `docs/promo/beamhub-logo.png`.
 Пересобрать картинки: `python tools\make_discord_art.py`.
+
+## Бот BeamHub (запущен)
+
+Постоянное приглашение: **https://discord.gg/5VCrrXv9pj**
+Бот в сервере: BeamHub#5061 (ID 1585719550500929548).
+
+Что умеет:
+- держит статус онлайн и статус «моды BeamNG.drive»;
+- отвечает на упоминание @BeamHub ссылкой на скачивание;
+- @BeamHub !ping — «pong», @BeamHub !help — список ссылок и команд.
+
+Запуск (нужен Python 3.10+, токен бота из Developer Portal → Bot → Reset Token):
+
+`powershell
+cd C:\Users\prono\Documents\deepseek-harness\default-workspace\beamhub
+ = "ТОКЕН"
+python tools\discord_bot.py
+`
+
+Токен также можно положить в %LOCALAPPDATA%\BeamHub\discord_bot_token.txt (вне репозитория).
+Скрипт 	ools\discord_bot.py — минимальный клиент Discord Gateway на стандартной
+библиотеке Python, без зависимостей. Лог: %LOCALAPPDATA%\BeamHub\discord_bot.log.
