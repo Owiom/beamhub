@@ -11,6 +11,24 @@ LANG = "ru"
 
 # точные совпадения: строки интерфейса
 EN: dict[str, str] = {
+    "Внедорожники и пикапы": "SUVs & pickups",
+    "Грузовики и автобусы": "Trucks & buses",
+    "Седаны": "Sedans",
+    "Хэтчбеки и компакт": "Hatchbacks & compacts",
+    "Спорткары": "Sports cars",
+    "Дрифт и JDM": "Drift & JDM",
+    "Классика": "Classics",
+    "Другие машины": "Other cars",
+    "Город": "City",
+    "Трассы и кольца": "Tracks & circuits",
+    "Оффроуд": "Off-road",
+    "Парки и трюки": "Parks & stunts",
+    "Другие карты": "Other maps",
+    "Прицепы": "Trailers",
+    "Тюнинг и запчасти": "Parts & tuning",
+    "Интерфейс": "Interface",
+    "Прочие инструменты": "Other tools",
+    "ПОДКАТЕГОРИИ": "SUBCATEGORIES",
     "Избранное": "Favorites",
     "В избранном пока пусто": "No favorites yet",
     "Нажмите ☆ на карточке мода — он появится здесь.":

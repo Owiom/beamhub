@@ -309,6 +309,16 @@ class Hub:
                       f"Готово: установлено {installed}, пропущено {skipped}, ошибок {failed}",
                       installed=installed, skipped=skipped, failed=failed, total=len(items))
 
+    def inbox_count(self) -> int:
+        """Быстрое число архивов в «Загрузках» без чтения и хеширования."""
+        cfg = config.load()
+        folder = Path(cfg.get("downloads_dir") or Path.home() / "Downloads")
+        if not folder.is_dir():
+            return 0
+        installed_paths = {str(Path(row["path"])).lower() for row in db.installed_list()}
+        return sum(1 for entry in self._archive_files(folder)
+                   if str(entry).lower() not in installed_paths)
+
     def inbox(self) -> list[dict]:
         cfg = config.load()
         folder = Path(cfg.get("downloads_dir") or Path.home() / "Downloads")
@@ -332,10 +342,12 @@ class Hub:
                 info = cached[1]
             else:
                 info = installer.inspect_archive(entry)
-                try:
-                    info["sha256"] = installer.sha256_file(entry)
-                except OSError:
-                    info["sha256"] = ""
+                info["sha256"] = ""
+                if info.get("valid") and stat.st_size <= 2 * 1024 ** 3:
+                    try:
+                        info["sha256"] = installer.sha256_file(entry)
+                    except OSError:
+                        info["sha256"] = ""
                 self._inbox_cache[key] = (signature, info)
             if info.get("sha256") and db.installed_by_hash(info["sha256"]):
                 continue

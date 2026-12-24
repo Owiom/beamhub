@@ -151,6 +151,7 @@ class App:
         self.api = Api(base)
         self.view = "catalog"
         self.category = "all"
+        self.sub = "all"
         self.query = ""
         self.sort = "new"
         self.source = "all"
@@ -398,6 +399,9 @@ class App:
                                      border_hover=BORDER_STRONG)
             chip.pack(side="left", padx=(0, 6))
             self.filter_chips[key] = chip
+
+        self.sub_row = tk.Frame(self.head, bg=BG)
+        self._subcategories: dict = {}
 
     NAV_ITEMS = (("catalog", "Каталог", "grid"),
                  ("favorites", "Избранное", "star"),
@@ -931,6 +935,10 @@ class App:
     def _sync_header_tools(self) -> None:
         """Поиск и фильтры каталога живут только на вкладке каталога."""
         show = self.view == "catalog"
+        if not show:
+            sub_row = getattr(self, "sub_row", None)
+            if sub_row is not None:
+                sub_row.pack_forget()
         for frame, pady in ((getattr(self, "tools_row", None), (14, 0)),
                             (getattr(self, "chips_row", None), (10, 0))):
             if frame is None:
@@ -1273,6 +1281,8 @@ class App:
             params["verified"] = "1"
         if self.filter_fresh.get():
             params["fresh"] = "1"
+        if self.sub and self.sub != "all":
+            params["sub"] = self.sub
         try:
             data = self.api.get("/api/mods", **params)
         except Exception as exc:  # noqa: BLE001
@@ -1340,6 +1350,7 @@ class App:
         self.filter_fav.set(False)
         self.filter_verified.set(False)
         self.filter_fresh.set(False)
+        self.sub = "all"
         try:
             self.search_var.set("")
         except Exception:  # noqa: BLE001
@@ -1347,6 +1358,7 @@ class App:
         self._paint_chips()
         self._paint_fav_button()
         self.pick_category("all")
+        self._render_subchips()
 
     def _render_cards(self, append: bool) -> None:
         frame = self._cards_frame if append and self._cards_frame else self._scrollable_frame()
@@ -1445,6 +1457,8 @@ class App:
             params["verified"] = "1"
         if self.filter_fresh.get():
             params["fresh"] = "1"
+        if self.sub and self.sub != "all":
+            params["sub"] = self.sub
         try:
             data = self.api.get("/api/mods", **params)
         except Exception as exc:  # noqa: BLE001
@@ -1471,6 +1485,8 @@ class App:
             params["verified"] = "1"
         if self.filter_fresh.get():
             params["fresh"] = "1"
+        if self.sub and self.sub != "all":
+            params["sub"] = self.sub
         try:
             data = self.api.get("/api/mods", **params)
         except Exception as exc:  # noqa: BLE001
@@ -1570,6 +1586,13 @@ class App:
                                    variant="primary", height=32, radius=10,
                                    font=(FONT_BOLD, BODY_PX, "bold"))
         button.pack(side="left", fill="x", expand=True)
+        rating = item.get("rating") or {}
+        rating_count = int(rating.get("count") or 0)
+        rating_avg = float(rating.get("avg") or 0)
+        rating_text = f"★ {rating_avg:.1f}" if rating_count else "★ —"
+        tk.Label(actions, text=rating_text, bg=PANEL,
+                 fg=(ACCENT_SOFT_TEXT if rating_count else DIM),
+                 font=(FONT_BOLD, CAPTION_PX)).pack(side="left", padx=(8, 0))
         star = theme.RoundButton(actions, "★" if item.get("favorite") else "☆",
                                  width=34, height=32, radius=10, bg=PANEL,
                                  fg=("#ffd08a" if item.get("favorite") else MUTED),
@@ -1843,6 +1866,28 @@ class App:
                           height=34, radius=10, bg=PANEL, fg=TEXT, hover=ACTIVE_BG,
                           border=LINE, border_hover=BORDER_STRONG,
                           font=(FONT, BODY_PX)).pack(side="left")
+
+        rating_row = tk.Frame(page, bg=BG)
+        rating_row.pack(fill="x", pady=(14, 0))
+        rating_now = item.get("rating") or {}
+        r_count = int(rating_now.get("count") or 0)
+        r_avg = float(rating_now.get("avg") or 0)
+        rating_label = tk.Label(
+            rating_row,
+            text=(f"Рейтинг мода: ★ {r_avg:.1f} ({r_count})" if r_count
+                  else "Рейтинг мода: пока нет оценок"),
+            bg=BG, fg=(ACCENT_SOFT_TEXT if r_count else MUTED),
+            font=(FONT_BOLD, BODY_PX))
+        rating_label.pack(side="left")
+        tk.Label(rating_row, text="Оценить:", bg=BG, fg=MUTED,
+                 font=(FONT, CAPTION_PX)).pack(side="left", padx=(16, 8))
+        for stars in range(1, 6):
+            theme.RoundButton(
+                rating_row, f"{stars}★",
+                lambda s=stars: self.rate_mod(item, s, rating_label),
+                height=30, radius=8, bg=PANEL, fg=ACCENT_SOFT_TEXT, hover=SURFACE_3,
+                border=LINE, border_hover=BORDER_STRONG,
+                font=(FONT_BOLD, CAPTION_PX)).pack(side="left", padx=(0, 4))
 
         self._section(page, "Описание", pady=(16, 6))
         description = self._panel(page, pady=(0, 4))
@@ -4570,6 +4615,36 @@ class App:
     def on_filters(self) -> None:
         self.switch("catalog")
 
+    def rate_mod(self, item: dict, stars: int, label: tk.Label) -> None:
+        def work() -> None:
+            try:
+                result = self.api.post("/api/ratings", {
+                    "target_type": "mod", "target_id": item["id"], "stars": stars})
+
+                def apply() -> None:
+                    if not result.get("ok"):
+                        self.toast(result.get("error") or "Не удалось оценить мод", "error")
+                        return
+                    summary = result.get("summary") or {}
+                    avg = float(summary.get("avg") or 0)
+                    count = int(summary.get("count") or 0)
+                    item["rating"] = {"avg": avg, "count": count}
+                    try:
+                        if label.winfo_exists():
+                            label.configure(
+                                text=(f"Рейтинг мода: ★ {avg:.1f} ({count})" if count
+                                      else "Рейтинг мода: пока нет оценок"))
+                    except tk.TclError:
+                        pass
+                    self.toast("Оценка сохранена", "ok")
+
+                self.root.after(0, apply)
+            except Exception as exc:  # noqa: BLE001
+                message = str(exc)
+                self.root.after(0, lambda m=message: self.toast(f"Ошибка: {m}", "error"))
+
+        threading.Thread(target=work, daemon=True).start()
+
     def toggle_favorite(self, item: dict, button: tk.Button) -> None:
         def work() -> None:
             try:
@@ -4744,6 +4819,7 @@ class App:
             self.status.configure(
                 text="BeamNG.drive запущена — моды подхватятся после перезапуска игры",
                 fg="#ffd6a3")
+        self._subcategories = state.get("subcategories") or {}
         cats = [(c["key"], c["label"], c["count"]) for c in state.get("categories", [])
                 if c.get("count")]
         total = state.get("counts", {}).get("mods", 0)
@@ -4754,6 +4830,7 @@ class App:
         else:
             for key in self.cat_parts:
                 self._paint_cat(key)
+        self._render_subchips()
 
     CAT_ICONS = {"all": "all", "cars": "car", "maps": "map", "tools": "tool",
                  "planes": "plane", "bikes": "bike", "boats": "boat", "other": "box"}
@@ -4838,9 +4915,40 @@ class App:
         if active:
             theme.rounded_rect(parts["bar"], 0, 9, 3, 23, 2, fill=ACCENT)
 
+    def _render_subchips(self) -> None:
+        row = getattr(self, "sub_row", None)
+        if row is None:
+            return
+        for child in row.winfo_children():
+            child.destroy()
+        options = (getattr(self, "_subcategories", {}) or {}).get(self.category) or []
+        if self.category == "all" or not options or self.view != "catalog":
+            row.pack_forget()
+            return
+        if not row.winfo_manager():
+            row.pack(fill="x", pady=(8, 0))
+        tk.Label(row, text="ПОДКАТЕГОРИИ", bg=BG, fg=DIM,
+                 font=(FONT_BOLD, BODY_PX, "bold")).pack(side="left", padx=(2, 10))
+        self._chip(row, "Все", self.sub == "all",
+                   lambda: self._pick_sub("all")).pack(side="left", padx=(0, 6))
+        for item in options:
+            key = item.get("key") or ""
+            if not key or not item.get("count"):
+                continue
+            label = f"{item.get('label')} ({item.get('count')})"
+            self._chip(row, label, self.sub == key,
+                       lambda k=key: self._pick_sub(k)).pack(side="left", padx=(0, 6))
+
+    def _pick_sub(self, key: str) -> None:
+        self.sub = key or "all"
+        self.reload()
+        self._render_subchips()
+
     def pick_category(self, key: str) -> None:
         self.category = key
+        self.sub = "all"
         self.switch("catalog")
+        self._render_subchips()
         self.refresh_meta()
 
     def poll_events(self) -> None:

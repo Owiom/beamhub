@@ -41,28 +41,17 @@ def _startup_failure(details: str) -> None:
             break
         except OSError:
             target = None
-    try:
-        import ctypes
-
-        ctypes.windll.user32.MessageBoxW(
-            None,
-            "BeamHub не смог запуститься.\n\n" + details.strip().splitlines()[-1][:300] +
-            (f"\n\nПодробности: {target}" if target else ""),
-            "BeamHub", 0x10)
-    except Exception:  # noqa: BLE001
-        pass
-
-
 try:
     from core import (accounts, official, cloud, cloud_check, cloud_email, cloud_moderation,
                       cloud_session, cloud_social, cloud_sync, collections, compat,
                       config, db, enrich, feedback, installer, matcher, moderation,
-                      recommend, security, social, updater)  # noqa: E402
+                      recommend, security, social, taxonomy, updater)  # noqa: E402
     from core.version import VERSION  # noqa: E402
     from core.providers import CATALOG_PROVIDERS, SOURCE_LABELS, modsgaming  # noqa: E402
     from core.providers import generic, playground  # noqa: E402
     from core.state import HUB, open_in_browser  # noqa: E402
-    from core.util import CATEGORY_LABELS, CATEGORY_ORDER, human_ago, human_date, human_size, is_game_running  # noqa: E402
+    from core.util import (CATEGORY_LABELS, CATEGORY_ORDER, human_ago, human_date,
+                           human_size, is_game_running)  # noqa: E402
 except Exception:  # noqa: BLE001
     _startup_failure(traceback.format_exc())
     raise SystemExit(1)
@@ -126,6 +115,8 @@ def mod_payload(mod: dict, favorites: set[str] | None = None,
         "title": mod.get("title") or "Без названия",
         "category": mod.get("category") or "other",
         "category_label": CATEGORY_LABELS.get(mod.get("category") or "other", "Другое"),
+        "subcategory": mod.get("subcategory") or "",
+        "rating": db.rating_for_mod(mod.get("id") or ""),
         "version": mod.get("version") or "",
         "game_version": mod.get("game_version") or "",
         "size_text": mod.get("size_text") or human_size(mod.get("size_bytes") or 0),
@@ -247,7 +238,7 @@ def state_payload() -> dict:
         "stats": stats,
         "progress": HUB.progress,
         "pending": HUB.pending,
-        "inbox_count": len(HUB.inbox()),
+        "inbox_count": HUB.inbox_count(),
         "game_running": is_game_running(),
         "favorites": db.favorites_count(),
         "updates": db.updates_count(),
@@ -261,6 +252,11 @@ def state_payload() -> dict:
             {"key": key, "label": labels[key], "count": counts.get(key, 0)}
             for key in CATEGORY_ORDER
         ],
+        "subcategories": {
+            cat: [{"key": key, "label": taxonomy.label_of(key), "count": count}
+                  for key, count in values.items() if key]
+            for cat, values in db.subcategory_counts().items()
+        },
         "mods_dir_exists": bool(mods_dir and Path(mods_dir).is_dir()),
         "data_dir": str(config.DATA_DIR),
         "game_path": cfg.get("game_path") or "",
@@ -439,11 +435,12 @@ class Handler(BaseHTTPRequestHandler):
                 favorites_only = (query.get("fav") or ["0"])[0] == "1"
                 verified_only = (query.get("verified") or ["0"])[0] == "1"
                 fresh_only = (query.get("fresh") or ["0"])[0] == "1"
+                sub = (query.get("sub") or [""])[0]
                 result = db.query_mods(q=q, category=category, source=source, sort=sort,
                                        offset=offset, limit=limit, game=game,
                                        has_image=has_image, favorites_only=favorites_only,
                                        verified_only=verified_only,
-                                       fresh_only=fresh_only)
+                                       fresh_only=fresh_only, subcategory=sub)
                 favorites = db.favorite_ids()
                 dups = db.title_key_counts({m.get("title_key") for m in result["items"]})
                 items = [mod_payload(m, favorites, dups) for m in result["items"]]

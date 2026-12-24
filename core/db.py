@@ -192,7 +192,8 @@ CREATE INDEX IF NOT EXISTS stats_kind ON stats_events(kind, created_at);
 """
 
 MOD_FIELDS = [
-    "id", "source", "url", "ext_id", "title", "category", "game_version", "version",
+    "id", "source", "url", "ext_id", "title", "category", "subcategory",
+    "game_version", "version",
     "size_text", "size_bytes", "image", "author", "description", "published",
     "downloads", "download_url", "title_key", "enriched_at", "created_at",
 ]
@@ -238,6 +239,20 @@ def init() -> None:
                 _conn.execute("ALTER TABLE mods ADD COLUMN downloads INTEGER DEFAULT 0")
             if "title_key" not in mod_columns:
                 _conn.execute("ALTER TABLE mods ADD COLUMN title_key TEXT DEFAULT ''")
+            if "subcategory" not in mod_columns:
+                _conn.execute("ALTER TABLE mods ADD COLUMN subcategory TEXT DEFAULT ''")
+            try:
+                from . import taxonomy
+                rows = _conn.execute(
+                    "SELECT id, category, title, description FROM mods "
+                    "WHERE subcategory='' OR subcategory IS NULL").fetchall()
+                for row in rows:
+                    value = taxonomy.assign(row["category"] or "other",
+                                            row["title"] or "", row["description"] or "")
+                    _conn.execute("UPDATE mods SET subcategory=? WHERE id=?",
+                                  (value, row["id"]))
+            except Exception:  # noqa: BLE001
+                pass
             _conn.execute("CREATE INDEX IF NOT EXISTS mods_title_key ON mods(title_key)")
             # первый (самый старый) аккаунт делаем администратором, если админов нет
             _conn.execute(
@@ -292,6 +307,12 @@ def upsert_mod(mod: dict) -> None:
     from .util import title_key
 
     mod = dict(mod)
+    if "subcategory" not in mod:
+        from . import taxonomy
+
+        mod["subcategory"] = taxonomy.assign(mod.get("category") or "other",
+                                             mod.get("title") or "",
+                                             mod.get("description") or "")
     mod.setdefault("created_at", now_ts())
     if "title_key" not in mod:
         mod["title_key"] = title_key(mod.get("title") or "")
@@ -341,10 +362,36 @@ def pending_enrich(limit: int = 5000, max_age: int = 60 * 60 * 24 * 30) -> list[
     return [r["id"] for r in rows]
 
 
+def rating_for_mod(mod_id: str) -> dict:
+    """Средняя оценка мода и число оценок."""
+    if not mod_id:
+        return {"avg": 0.0, "count": 0}
+    with _lock:
+        row = _db().execute(
+            "SELECT AVG(stars) AS a, COUNT(*) AS c FROM ratings "
+            "WHERE target_type='mod' AND target_id=?", (mod_id,)).fetchone()
+    if not row or not row["c"]:
+        return {"avg": 0.0, "count": 0}
+    return {"avg": round(float(row["a"] or 0), 1), "count": int(row["c"])}
+
+
+def subcategory_counts() -> dict:
+    """{категория: {ключ: количество}} для дерева подкатегорий."""
+    result: dict[str, dict[str, int]] = {}
+    with _lock:
+        rows = _db().execute(
+            "SELECT category, subcategory, COUNT(*) AS c FROM mods "
+            "WHERE source NOT IN ('playground') GROUP BY category, subcategory").fetchall()
+    for row in rows:
+        result.setdefault(row["category"] or "other", {})[row["subcategory"] or ""] = row["c"]
+    return result
+
+
 def query_mods(q: str = "", category: str = "", source: str = "", sort: str = "new",
                offset: int = 0, limit: int = 60, enriched_only: bool = False,
                game: str = "", has_image: bool = False, favorites_only: bool = False,
-               verified_only: bool = False, fresh_only: bool = False) -> dict:
+               verified_only: bool = False, fresh_only: bool = False,
+               subcategory: str = "") -> dict:
     where = ["source NOT IN ('playground')"]
     params: list = []
     if q:
@@ -354,6 +401,9 @@ def query_mods(q: str = "", category: str = "", source: str = "", sort: str = "n
     if category and category != "all":
         where.append("category = ?")
         params.append(category)
+    if subcategory and subcategory != "all":
+        where.append("subcategory = ?")
+        params.append(subcategory)
     if source and source != "all":
         where.append("source = ?")
         params.append(source)

@@ -44,7 +44,7 @@ Windows 10/11, portable, no installer, no Python required.
 
 ## VK
 
-> **BeamHub 1.0.9 — бесплатный лаунчер модов для BeamNG.drive**
+> **BeamHub 1.0.11 — бесплатный лаунчер модов для BeamNG.drive**
 >
 > Собрали в одном окне 2 500+ модов с modsgaming.ru, beamngland.com и beamngmods.net.
 > Никаких торрентов: жмёшь «Скачать», браузер качает архив, BeamHub сам подхватывает
