@@ -24,31 +24,31 @@ from .version import VERSION
 from .util import (CATEGORY_LABELS, CATEGORY_ORDER, human_ago, human_date, human_size,
                     looks_installed, title_key, title_tokens)
 
-BG = "#08090c"
-SOFT = "#0d0f14"
-PANEL = "#12141b"
-LINE = "#232734"
-LINE_SOFT = "#1a1e27"
-SURFACE_2 = "#171a22"
-SURFACE_3 = "#20242f"
-BORDER_STRONG = "#4b5670"
-TEXT = "#f0f2f7"
-MUTED = "#9aa3b4"
-DIM = "#7a8291"
-ACCENT = "#ff7a1a"
-ACCENT_SOFT = "#33200f"
-ACCENT_SOFT_TEXT = "#ffc08a"
-GREEN = "#34c87b"
-GREEN_SOFT = "#16241a"
-GREEN_TEXT = "#9fe3b4"
-WARN_SOFT = "#2a2210"
-WARN_TEXT = "#ffd6a3"
-DANGER_TEXT = "#ff9a9a"
-DANGER_SOFT = "#2a1518"
-HOVER_BG = "#171a22"
-ACTIVE_BG = "#20242f"
-DUP_BG = "#241317"
-DUP_LINE = "#8a4a1c"
+BG = "#F2F2F7"
+SOFT = "#F4F4F9"
+PANEL = "#FFFFFF"
+LINE = "#E5E5EA"
+LINE_SOFT = "#EDEDF2"
+SURFACE_2 = "#FFFFFF"
+SURFACE_3 = "#E5E5EA"
+BORDER_STRONG = "#C7C7CC"
+TEXT = "#1C1C1E"
+MUTED = "#6E6E73"
+DIM = "#86868B"
+ACCENT = "#FF7A1A"
+ACCENT_SOFT = "#FFF0E0"
+ACCENT_SOFT_TEXT = "#B45309"
+GREEN = "#34C759"
+GREEN_SOFT = "#E8F8ED"
+GREEN_TEXT = "#1E7E3C"
+WARN_SOFT = "#FFF6D9"
+WARN_TEXT = "#8A5300"
+DANGER_TEXT = "#D70015"
+DANGER_SOFT = "#FFE8E6"
+HOVER_BG = "#F2F2F7"
+ACTIVE_BG = "#E9E9EF"
+DUP_BG = "#FFF1EA"
+DUP_LINE = "#FFB38A"
 SOURCE_NAMES = {"playground": "playground.ru", "modsgaming": "modsgaming.ru",
                 "beamngland": "beamngland.com", "beamngmods": "beamngmods.net",
                 "link": "по ссылке"}
@@ -420,7 +420,7 @@ class App:
         logo = tk.Canvas(brand, width=34, height=34, bg=SOFT, highlightthickness=0, bd=0)
         logo.pack(side="left")
         theme.rounded_rect(logo, 1, 1, 33, 33, 10, fill=ACCENT)
-        logo.create_text(17, 17, text="B", fill="#170d04", font=(FONT_BOLD, 13, "bold"))
+        logo.create_text(17, 17, text="B", fill="#1C1C1E", font=(FONT_BOLD, 13, "bold"))
         titles = tk.Frame(brand, bg=SOFT)
         titles.pack(side="left", padx=11)
         tk.Label(titles, text="BeamHub", bg=SOFT, fg=TEXT, font=(FONT_BOLD, 13, "bold"),
@@ -579,7 +579,7 @@ class App:
         height = NAV_H
         active = key == self.view
         if active or hover:
-            fill = ACTIVE_BG if active else SURFACE_2
+            fill = ACCENT_SOFT if active else SURFACE_2
             theme.rounded_rect(canvas, 1, 1, width - 1, height - 1, 12,
                                fill=fill, outline="")
         if active:
@@ -599,7 +599,7 @@ class App:
             theme.rounded_rect(canvas, x1, 12, x2, 28, 8,
                                fill=(ACCENT if accent else SURFACE_3), outline="")
             canvas.create_text((x1 + x2) / 2, 20, text=badge,
-                               fill=("#170d04" if accent else MUTED),
+                               fill=("#1C1C1E" if accent else MUTED),
                                font=(FONT_BOLD, BODY_PX, "bold"))
 
     def _nav_hover(self, key: str, on: bool) -> None:
@@ -621,8 +621,8 @@ class App:
     def toast(self, text: str, kind: str = "info") -> None:
         """Всплывающее уведомление снизу справа — чтобы события не терялись в строке статуса."""
         text = i18n.tr(text)
-        palette = {"info": (PANEL, TEXT), "ok": ("#16241a", "#b8e6c2"),
-                   "error": ("#2a1518", "#ffb3b3")}
+        palette = {"info": (PANEL, TEXT), "ok": ("#E8F8ED", "#1E7E3C"),
+                   "error": ("#FFE8E6", "#D70015")}
         bg, fg = palette.get(kind, palette["info"])
         try:
             window = tk.Toplevel(self.root)
@@ -1119,14 +1119,14 @@ class App:
     @staticmethod
     def _paint_chip(chip, active: bool) -> None:
         if active:
-            chip.set_palette(bg=ACCENT_SOFT, fg=ACCENT_SOFT_TEXT, hover="#3f2814",
+            chip.set_palette(bg=ACCENT_SOFT, fg=ACCENT_SOFT_TEXT, hover="#FFE3C6",
                              border=ACCENT_SOFT)
         else:
             chip.set_palette(bg=SURFACE_2, fg=MUTED, hover=SURFACE_3, border=LINE)
 
     def _pill(self, parent: tk.Misc, text: str, kind: str = "neutral") -> tk.Label:
         colors = {"ok": (GREEN_SOFT, GREEN_TEXT), "warn": (WARN_SOFT, WARN_TEXT),
-                  "danger": (DANGER_SOFT, "#ff8f8f"), "neutral": (SURFACE_3, MUTED)}
+                  "danger": (DANGER_SOFT, "#B00020"), "neutral": (SURFACE_3, MUTED)}
         bg, fg = colors.get(kind, colors["neutral"])
         return tk.Label(parent, text=text, bg=bg, fg=fg, font=(FONT, CAPTION_PX),
                         padx=8, pady=2)
@@ -1659,8 +1659,8 @@ class App:
             badge.bind("<Enter>", lambda _e, b=badge, s=sources: b.configure(
                 text=f"дубликат · ещё {s}" if s else b.cget("text")))
         size_text = item.get("size_text") or "вес н/д"
-        size_badge = tk.Label(holder, text=size_text, bg="#0b0d12",
-                              fg=(TEXT if item.get("size_text") else MUTED),
+        size_badge = tk.Label(holder, text=size_text, bg="#1C1C1E",
+                              fg=("#FFFFFF" if item.get("size_text") else "#D1D1D6"),
                               font=(FONT_BOLD, BODY_PX, "bold"), padx=8, pady=3)
         size_badge.place(relx=1.0, rely=1.0, x=-10, y=-10, anchor="se")
 
@@ -1711,7 +1711,7 @@ class App:
                  font=(FONT_BOLD, CAPTION_PX)).pack(side="left", padx=(8, 0))
         star = theme.RoundButton(actions, "★" if item.get("favorite") else "☆",
                                  width=34, height=32, radius=10, bg=PANEL,
-                                 fg=("#ffd08a" if item.get("favorite") else MUTED),
+                                 fg=("#FF9500" if item.get("favorite") else MUTED),
                                  hover=SURFACE_3, font=(FONT, 11))
         star.configure(command=lambda i=item, b=star: self.toggle_favorite(i, b))
         star.pack(side="left", padx=(6, 0))
@@ -1726,7 +1726,7 @@ class App:
     def _bind_card_hover(self, card: tk.Canvas, duplicate: bool) -> None:
         """Подсветка рамки карточки при наведении — без мигания."""
         normal = DUP_LINE if duplicate else LINE_SOFT
-        hot = "#6b3a18" if duplicate else BORDER_STRONG
+        hot = "#FF9A5C" if duplicate else BORDER_STRONG
 
         def inside() -> bool:
             x, y = card.winfo_pointerxy()
@@ -2008,7 +2008,7 @@ class App:
         self._section(page, "Описание", pady=(16, 6))
         description = self._panel(page, pady=(0, 4))
         tk.Label(description, text=item.get("description") or "Описание на странице мода.",
-                 bg=PANEL, fg="#c3c8d4", font=(FONT, BODY_PX), wraplength=1280,
+                 bg=PANEL, fg="#3A3A3C", font=(FONT, BODY_PX), wraplength=1280,
                  justify="left", anchor="w").pack(fill="x", padx=14, pady=12)
 
         extras = tk.Frame(page, bg=BG)
@@ -2371,7 +2371,7 @@ class App:
             self.open_auth()
             return
         menu = tk.Menu(self.root, tearoff=0, bg=PANEL, fg=TEXT, activebackground=ACCENT,
-                       activeforeground="#111318", bd=0)
+                       activeforeground="#1C1C1E", bd=0)
         nick = (self.user or {}).get("nickname") or "аккаунт"
         menu.add_command(label=nick, state="disabled")
         menu.add_separator()
@@ -2612,7 +2612,7 @@ class App:
         password = field("Пароль", show=True)
         nickname = field("Никнейм (для регистрации)")
 
-        status = tk.Label(window, text="", bg=BG, fg="#ffb3b3", font=(FONT, 9), anchor="w",
+        status = tk.Label(window, text="", bg=BG, fg="#D70015", font=(FONT, 9), anchor="w",
                           wraplength=370, justify="left")
         status.pack(fill="x", padx=20, pady=(6, 0))
         try:
@@ -3182,19 +3182,19 @@ class App:
                 def paint(value: int) -> None:
                     for index, button in enumerate(star_buttons, start=1):
                         button.configure(text="★" if index <= value else "☆",
-                                         fg=("#ffd08a" if index <= value else MUTED))
+                                         fg=("#FF9500" if index <= value else MUTED))
 
                 def preview(value: int) -> None:
                     for index, button in enumerate(star_buttons, start=1):
                         button.configure(text="★" if index <= value else "☆",
-                                         fg=("#ffe0a8" if index <= value else MUTED))
+                                         fg=("#B36B00" if index <= value else MUTED))
 
                 for value in range(1, 6):
                     button = theme.RoundButton(
                         star_row, "★" if value <= stars_var["value"] else "☆",
                         lambda v=value: (stars_var.update({"value": v}), paint(v)),
                         width=36, height=34, radius=10, font=(FONT, 13), bg=PANEL,
-                        fg="#ffd08a", hover=ACTIVE_BG)
+                        fg="#FF9500", hover=ACTIVE_BG)
                     button.pack(side="left", padx=2)
                     button.bind("<Enter>", lambda _e, v=value: preview(v), add="+")
                     button.bind("<Leave>", lambda _e: paint(stars_var["value"]), add="+")
@@ -3267,7 +3267,7 @@ class App:
                 line.pack(fill="x", padx=12, pady=8)
                 head_line = tk.Frame(line, bg=PANEL)
                 head_line.pack(fill="x")
-                tk.Label(head_line, text="★" * review["stars"], bg=PANEL, fg="#ffd08a",
+                tk.Label(head_line, text="★" * review["stars"], bg=PANEL, fg="#FF9500",
                          font=(FONT, CAPTION_PX)).pack(side="left")
                 tk.Label(head_line, text=review["nickname"], bg=PANEL, fg=TEXT,
                          font=(FONT_BOLD, BODY_PX, "bold")).pack(side="left", padx=6)
@@ -3413,7 +3413,7 @@ class App:
         details = tk.Text(window, height=4, bg=PANEL, fg=TEXT, relief="flat",
                           insertbackground=TEXT, font=(FONT, 9), wrap="word")
         details.pack(fill="x", padx=18)
-        status = tk.Label(window, text="", bg=BG, fg="#ffb3b3", font=(FONT, 9), anchor="w")
+        status = tk.Label(window, text="", bg=BG, fg="#D70015", font=(FONT, 9), anchor="w")
         status.pack(fill="x", padx=18, pady=(4, 0))
 
         def send() -> None:
@@ -4775,7 +4775,7 @@ class App:
                 def apply() -> None:
                     if button.winfo_exists():
                         button.configure(text="★" if state else "☆",
-                                         fg="#ffd08a" if state else MUTED)
+                                         fg="#FF9500" if state else MUTED)
                     if self.view == "favorites":
                         self.reload()
                     elif self.filter_fav.get():
@@ -4938,7 +4938,7 @@ class App:
         if state.get("game_running"):
             self.status.configure(
                 text="BeamNG.drive запущена — моды подхватятся после перезапуска игры",
-                fg="#ffd6a3")
+                fg="#8A5300")
         self._subcategories = state.get("subcategories") or {}
         cats = [(c["key"], c["label"], c["count"]) for c in state.get("categories", [])
                 if c.get("count")]

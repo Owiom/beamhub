@@ -24,31 +24,31 @@ from tkinter import font as tkfont
 # Принцип: почти чёрный фон, поверхности на 3 ступени светлее, границы почти
 # не видны, оранжевый используется точечно — как акцент, а не как заливка.
 PALETTE = {
-    "bg": "#08090c",            # фон окна — глубже, чем любая поверхность
-    "surface": "#12141b",       # карточки, панели, поля
-    "surface_2": "#171a22",     # приподнятые поверхности, hover
-    "surface_3": "#20242f",     # нажатие, выбранный элемент
-    "border": "#232734",        # единственная линия сетки интерфейса
-    "border_soft": "#1a1e27",   # «мягкая» рамка карточек в покое
-    "border_strong": "#4b5670",  # рамка при наведении, фокус
-    "text": "#f0f2f7",          # основной текст
-    "muted": "#9aa3b4",         # второй план (контраст 7.4:1 на surface)
-    "dim": "#7a8291",           # подписи, метаданные (контраст 5.2:1 на surface)
-    "accent": "#ff7a1a",        # акцент: одна кнопка на экран
-    "accent_hover": "#ff8f3d",
-    "accent_press": "#e96a0b",
-    "accent_soft": "#33200f",   # плашка «дубликат», активный чип
-    "accent_soft_text": "#ffc08a",
-    "on_accent": "#170d04",     # текст на оранжевом
-    "success": "#34c87b",
-    "success_soft": "#16241a",   # плашка «установлен», «проверено»
-    "success_text": "#9fe3b4",
-    "warning": "#f2b33d",
-    "warning_soft": "#2a2210",
-    "warning_text": "#ffd6a3",
-    "danger": "#f05252",
-    "danger_soft": "#2a1518",    # удаление, ошибка
-    "danger_text": "#ff9a9a",
+    "bg": "#F2F2F7",
+    "surface": "#FFFFFF",
+    "surface_2": "#FFFFFF",
+    "surface_3": "#E5E5EA",
+    "border": "#E5E5EA",
+    "border_soft": "#EDEDF2",
+    "border_strong": "#C7C7CC",
+    "text": "#1C1C1E",
+    "muted": "#6E6E73",
+    "dim": "#86868B",
+    "accent": "#FF7A1A",
+    "accent_hover": "#FF8B3D",
+    "accent_press": "#E86A0A",
+    "accent_soft": "#FFF0E0",
+    "accent_soft_text": "#B45309",
+    "on_accent": "#1C1C1E",
+    "success": "#34C759",
+    "success_soft": "#E8F8ED",
+    "success_text": "#1E7E3C",
+    "warning": "#FF9F0A",
+    "warning_soft": "#FFF6D9",
+    "warning_text": "#8A5300",
+    "danger": "#FF3B30",
+    "danger_soft": "#FFE8E6",
+    "danger_text": "#D70015",
 }
 
 # Плоские псевдонимы: удобно, когда модуль импортирует конкретные цвета.
@@ -134,25 +134,25 @@ BUTTONS = {
         "hover": PALETTE["accent_hover"],
         "press": PALETTE["accent_press"],
         "fg": PALETTE["on_accent"],
-        "disabled_bg": "#23262e",
-        "disabled_fg": "#5a6172",
+        "disabled_bg": "#E5E5EA",
+        "disabled_fg": "#AEAEB2",
     },
     "ghost": {
-        "bg": "#151821",
-        "hover": PALETTE["surface_3"],
-        "press": "#2a3040",
+        "bg": "#FFFFFF",
+        "hover": "#F2F2F7",
+        "press": "#E5E5EA",
         "fg": PALETTE["text"],
-        "disabled_bg": "#14161d",
-        "disabled_fg": "#5a6172",
+        "disabled_bg": "#F2F2F7",
+        "disabled_fg": "#AEAEB2",
     },
 }
 
 CARD = {
     "bg": PALETTE["surface"],
-    "bg_hover": "#171b24",
-    "border": PALETTE["border_soft"],
+    "bg_hover": "#FAFAFC",
+    "border": PALETTE["border"],
     "border_hover": PALETTE["border_strong"],
-    "duplicate_border": "#8a4a1c",
+    "duplicate_border": "#FFB38A",
     "badge_bg": PALETTE["accent_soft"],
     "badge_fg": PALETTE["accent_soft_text"],
 }
@@ -303,7 +303,7 @@ def dark_titlebar(window: tk.Misc) -> None:
             red, green, blue = int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16)
             return red | (green << 8) | (blue << 16)
 
-        attr(DWMWA_USE_IMMERSIVE_DARK_MODE, 1)
+        attr(DWMWA_USE_IMMERSIVE_DARK_MODE, 0)
         attr(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWC_ROUND)
         attr(DWMWA_CAPTION_COLOR, rgb(PALETTE["bg"]))
         attr(DWMWA_BORDER_COLOR, rgb(PALETTE["bg"]))
@@ -389,9 +389,10 @@ class RoundButton(tk.Canvas):
 
         Старые вызовы с radius=8 не выпадают из системы: минимум — RADIUS_SM.
         """
-        radius = display.px(RADIUS if self._radius is None else self._radius)
-        radius = max(display.px(RADIUS_SM), min(radius, display.px(RADIUS_LG)))
-        return max(2, min(radius, height // 2 - 1))
+        requested = display.px(RADIUS if self._radius is None else self._radius)
+        radius = max(display.px(RADIUS), requested)
+        # iOS-стиль: капсульная кнопка на всю высоту
+        return max(2, min(height // 2 - 1, max(radius, height // 2 - 1)))
 
     def _palette(self) -> tuple[str, str, str]:
         if self._state == "disabled":
@@ -676,7 +677,7 @@ class RoundedFrame(tk.Canvas):
 
     def __init__(self, parent: tk.Misc, *, radius: int = 14, fill: str = "#15171e",
                  border: str = "#242832", padding: int = 1, **kwargs) -> None:
-        radius = display.px(radius)
+        radius = int(display.px(radius) * 1.35)
         padding = display.px(padding)
         super().__init__(parent, highlightthickness=0, bd=0, bg=parent["bg"], **kwargs)
         self._radius = radius
