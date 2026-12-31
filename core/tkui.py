@@ -48,7 +48,32 @@ DANGER_SOFT = "#FFE8E6"
 HOVER_BG = "#F2F2F7"
 ACTIVE_BG = "#E9E9EF"
 DUP_BG = "#FFF1EA"
-DUP_LINE = "#FFB38A"
+BODY_TEXT = "#3A3A3C"
+ACCENT_SOFT_HOVER = "#FFE3C6"
+
+_THEME_VARS = {"BG": "bg", "SOFT": "soft", "PANEL": "surface", "LINE": "border",
+               "LINE_SOFT": "border_soft", "SURFACE_2": "surface_2",
+               "SURFACE_3": "surface_3", "BORDER_STRONG": "border_strong",
+               "TEXT": "text", "BODY_TEXT": "body_text", "MUTED": "muted", "DIM": "dim",
+               "ACCENT": "accent", "ACCENT_SOFT": "accent_soft",
+               "ACCENT_SOFT_TEXT": "accent_soft_text", "ACCENT_SOFT_HOVER": "accent_soft_hover",
+               "GREEN": "success", "GREEN_SOFT": "success_soft", "GREEN_TEXT": "success_text",
+               "WARN_SOFT": "warning_soft", "WARN_TEXT": "warning_text",
+               "DANGER_TEXT": "danger_text", "DANGER_SOFT": "danger_soft",
+               "HOVER_BG": "hover_bg", "ACTIVE_BG": "active_bg", "DUP_BG": "dup_bg",
+               "DUP_LINE": "dup_line"}
+
+
+def _sync_theme_colors() -> None:
+    """Обновить цветовые константы модуля из активной палитры theme."""
+    g = globals()
+    for name, key in _THEME_VARS.items():
+        if key in theme.PALETTE:
+            g[name] = theme.PALETTE[key]
+
+
+_sync_theme_colors()
+
 SOURCE_NAMES = {"playground": "playground.ru", "modsgaming": "modsgaming.ru",
                 "beamngland": "beamngland.com", "beamngmods": "beamngmods.net",
                 "link": "по ссылке"}
@@ -180,6 +205,11 @@ class App:
         root.tk.call("tk", "scaling", display.ui_scale() * 96.0 / 72.0)
         root.geometry(f"{display.px(1400)}x{display.px(920)}")
         root.minsize(display.px(1180), display.px(720))
+        try:
+            self.theme_mode = theme.apply_mode(str(config.load().get("theme") or "light"))
+        except Exception:  # noqa: BLE001
+            self.theme_mode = "light"
+        _sync_theme_colors()
         root.configure(bg=BG)
         global FONT, FONT_BOLD
         FONT, FONT_BOLD = theme.font_setup()
@@ -318,6 +348,12 @@ class App:
                                              hover=SURFACE_3, border=LINE,
                                              border_hover=BORDER_STRONG)
         self.lang_button.pack(side="right", padx=(0, 8))
+        self.theme_button = theme.RoundButton(actions, self._theme_label(), self.toggle_theme,
+                                              height=36, width=92, radius=12,
+                                              font=(FONT, BODY_PX), bg=PANEL, fg=TEXT,
+                                              hover=SURFACE_3, border=LINE,
+                                              border_hover=BORDER_STRONG)
+        self.theme_button.pack(side="right", padx=(0, 8))
         theme.RoundButton(actions, "＋ Ссылка", self.on_add_link, height=36, font=(FONT, BODY_PX),
                           bg=PANEL, fg=TEXT, hover=SURFACE_3, border=LINE,
                           border_hover=BORDER_STRONG).pack(side="right", padx=(0, 8))
@@ -621,8 +657,8 @@ class App:
     def toast(self, text: str, kind: str = "info") -> None:
         """Всплывающее уведомление снизу справа — чтобы события не терялись в строке статуса."""
         text = i18n.tr(text)
-        palette = {"info": (PANEL, TEXT), "ok": ("#E8F8ED", "#1E7E3C"),
-                   "error": ("#FFE8E6", "#D70015")}
+        palette = {"info": (PANEL, TEXT), "ok": (GREEN_SOFT, GREEN_TEXT),
+                   "error": (DANGER_SOFT, DANGER_TEXT)}
         bg, fg = palette.get(kind, palette["info"])
         try:
             window = tk.Toplevel(self.root)
@@ -711,6 +747,51 @@ class App:
         except Exception:  # noqa: BLE001
             pass
 
+    def _theme_label(self) -> str:
+        return i18n.tr("Тёмная" if getattr(self, "theme_mode", "light") == "light" else "Светлая")
+
+    def toggle_theme(self) -> None:
+        new = "dark" if getattr(self, "theme_mode", "light") == "light" else "light"
+        try:
+            self.api.post("/api/settings", {"theme": new})
+        except Exception:  # noqa: BLE001
+            pass
+        self.apply_theme(new)
+
+    def apply_theme(self, mode: str) -> None:
+        """Переключить палитру и перерисовать всё окно без перезапуска."""
+        self.theme_mode = theme.apply_mode(mode)
+        _sync_theme_colors()
+        try:
+            self.root.configure(bg=BG)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            theme.dark_titlebar(self.root)
+        except Exception:  # noqa: BLE001
+            pass
+        if getattr(self, "_page_active", False):
+            try:
+                self._close_page_silent()
+            except Exception:  # noqa: BLE001
+                pass
+        for child in list(self.root.winfo_children()):
+            try:
+                child.destroy()
+            except Exception:  # noqa: BLE001
+                pass
+        self._columns = 0
+        self._cards_frame = None
+        self._loading_more = False
+        self._auto_load_pending = False
+        self._styles()
+        self._build()
+        self.switch(self.view)
+        # старые ссылки на виджеты категорий больше не валидны
+        self.cat_parts = {}
+        self._cat_signature = None
+        self.refresh_meta()
+
     def toggle_language(self) -> None:
         self.set_language("en" if i18n.current() == "ru" else "ru")
 
@@ -735,6 +816,10 @@ class App:
             self.refresh_all()
         try:
             self.lang_button.configure(text=self._lang_label())
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            self.theme_button.configure(text=self._theme_label())
         except Exception:  # noqa: BLE001
             pass
 
@@ -1119,14 +1204,14 @@ class App:
     @staticmethod
     def _paint_chip(chip, active: bool) -> None:
         if active:
-            chip.set_palette(bg=ACCENT_SOFT, fg=ACCENT_SOFT_TEXT, hover="#FFE3C6",
+            chip.set_palette(bg=ACCENT_SOFT, fg=ACCENT_SOFT_TEXT, hover=ACCENT_SOFT_HOVER,
                              border=ACCENT_SOFT)
         else:
             chip.set_palette(bg=SURFACE_2, fg=MUTED, hover=SURFACE_3, border=LINE)
 
     def _pill(self, parent: tk.Misc, text: str, kind: str = "neutral") -> tk.Label:
         colors = {"ok": (GREEN_SOFT, GREEN_TEXT), "warn": (WARN_SOFT, WARN_TEXT),
-                  "danger": (DANGER_SOFT, "#B00020"), "neutral": (SURFACE_3, MUTED)}
+                  "danger": (DANGER_SOFT, DANGER_TEXT), "neutral": (SURFACE_3, MUTED)}
         bg, fg = colors.get(kind, colors["neutral"])
         return tk.Label(parent, text=text, bg=bg, fg=fg, font=(FONT, CAPTION_PX),
                         padx=8, pady=2)
@@ -1804,10 +1889,12 @@ class App:
 
     def _letters_photo(self, letters: str, color: tuple[int, int, int],
                        size: tuple[int, int], radius: int,
-                       fill: str = PANEL, outline: str = "") -> object | None:
+                       fill: str | None = None, outline: str = "") -> object | None:
         """Заглушка-обложка нужного размера: две буквы названия, без обрезки."""
         if not HAS_PIL:
             return None
+        if fill is None:
+            fill = PANEL
         key = f"letters|{letters}|{color}|{size[0]}x{size[1]}|{radius}|{fill}|{outline}"
         cached = self._placeholders.get(key)
         if cached is not None:
@@ -2008,7 +2095,7 @@ class App:
         self._section(page, "Описание", pady=(16, 6))
         description = self._panel(page, pady=(0, 4))
         tk.Label(description, text=item.get("description") or "Описание на странице мода.",
-                 bg=PANEL, fg="#3A3A3C", font=(FONT, BODY_PX), wraplength=1280,
+                 bg=PANEL, fg=BODY_TEXT, font=(FONT, BODY_PX), wraplength=1280,
                  justify="left", anchor="w").pack(fill="x", padx=14, pady=12)
 
         extras = tk.Frame(page, bg=BG)
@@ -2612,7 +2699,7 @@ class App:
         password = field("Пароль", show=True)
         nickname = field("Никнейм (для регистрации)")
 
-        status = tk.Label(window, text="", bg=BG, fg="#D70015", font=(FONT, 9), anchor="w",
+        status = tk.Label(window, text="", bg=BG, fg=DANGER_TEXT, font=(FONT, 9), anchor="w",
                           wraplength=370, justify="left")
         status.pack(fill="x", padx=20, pady=(6, 0))
         try:
@@ -3413,7 +3500,7 @@ class App:
         details = tk.Text(window, height=4, bg=PANEL, fg=TEXT, relief="flat",
                           insertbackground=TEXT, font=(FONT, 9), wrap="word")
         details.pack(fill="x", padx=18)
-        status = tk.Label(window, text="", bg=BG, fg="#D70015", font=(FONT, 9), anchor="w")
+        status = tk.Label(window, text="", bg=BG, fg=DANGER_TEXT, font=(FONT, 9), anchor="w")
         status.pack(fill="x", padx=18, pady=(4, 0))
 
         def send() -> None:
@@ -4938,7 +5025,7 @@ class App:
         if state.get("game_running"):
             self.status.configure(
                 text="BeamNG.drive запущена — моды подхватятся после перезапуска игры",
-                fg="#8A5300")
+                fg=WARN_TEXT)
         self._subcategories = state.get("subcategories") or {}
         cats = [(c["key"], c["label"], c["count"]) for c in state.get("categories", [])
                 if c.get("count")]

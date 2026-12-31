@@ -23,8 +23,9 @@ from tkinter import font as tkfont
 # ---------------------------------------------------------------- палитра
 # Принцип: почти чёрный фон, поверхности на 3 ступени светлее, границы почти
 # не видны, оранжевый используется точечно — как акцент, а не как заливка.
-PALETTE = {
+LIGHT_PALETTE = {
     "bg": "#F2F2F7",
+    "soft": "#F4F4F9",
     "surface": "#FFFFFF",
     "surface_2": "#FFFFFF",
     "surface_3": "#E5E5EA",
@@ -32,6 +33,7 @@ PALETTE = {
     "border_soft": "#EDEDF2",
     "border_strong": "#C7C7CC",
     "text": "#1C1C1E",
+    "body_text": "#3A3A3C",
     "muted": "#6E6E73",
     "dim": "#86868B",
     "accent": "#FF7A1A",
@@ -39,6 +41,7 @@ PALETTE = {
     "accent_press": "#E86A0A",
     "accent_soft": "#FFF0E0",
     "accent_soft_text": "#B45309",
+    "accent_soft_hover": "#FFE3C6",
     "on_accent": "#1C1C1E",
     "success": "#34C759",
     "success_soft": "#E8F8ED",
@@ -49,7 +52,49 @@ PALETTE = {
     "danger": "#FF3B30",
     "danger_soft": "#FFE8E6",
     "danger_text": "#D70015",
+    "hover_bg": "#F2F2F7",
+    "active_bg": "#E9E9EF",
+    "dup_bg": "#FFF1EA",
+    "dup_line": "#FFB38A",
 }
+
+DARK_PALETTE = {
+    "bg": "#08090c",
+    "soft": "#0d0f14",
+    "surface": "#12141b",
+    "surface_2": "#171a22",
+    "surface_3": "#20242f",
+    "border": "#232734",
+    "border_soft": "#1a1e27",
+    "border_strong": "#4b5670",
+    "text": "#f0f2f7",
+    "body_text": "#c3c8d4",
+    "muted": "#9aa3b4",
+    "dim": "#7a8291",
+    "accent": "#ff7a1a",
+    "accent_hover": "#ff8f3d",
+    "accent_press": "#e96a0b",
+    "accent_soft": "#33200f",
+    "accent_soft_text": "#ffc08a",
+    "accent_soft_hover": "#3f2814",
+    "on_accent": "#170d04",
+    "success": "#34c87b",
+    "success_soft": "#16241a",
+    "success_text": "#9fe3b4",
+    "warning": "#f2b33d",
+    "warning_soft": "#2a2210",
+    "warning_text": "#ffd6a3",
+    "danger": "#f05252",
+    "danger_soft": "#2a1518",
+    "danger_text": "#ff9a9a",
+    "hover_bg": "#171a22",
+    "active_bg": "#20242f",
+    "dup_bg": "#241317",
+    "dup_line": "#8a4a1c",
+}
+
+_MODE = "light"
+PALETTE = dict(LIGHT_PALETTE)
 
 # Плоские псевдонимы: удобно, когда модуль импортирует конкретные цвета.
 BG = PALETTE["bg"]
@@ -156,6 +201,46 @@ CARD = {
     "badge_bg": PALETTE["accent_soft"],
     "badge_fg": PALETTE["accent_soft_text"],
 }
+
+def apply_mode(mode: str) -> str:
+    """Переключить палитру и таблицы кнопок/карточек. Возвращает 'light' или 'dark'."""
+    global _MODE
+    mode = "dark" if str(mode).lower() == "dark" else "light"
+    _MODE = mode
+    src = DARK_PALETTE if mode == "dark" else LIGHT_PALETTE
+    PALETTE.clear()
+    PALETTE.update(src)
+    for name, key in (("BG", "bg"), ("SURFACE", "surface"), ("SURFACE_2", "surface_2"),
+                      ("SURFACE_3", "surface_3"), ("BORDER", "border"), ("TEXT", "text"),
+                      ("BODY_TEXT", "body_text"), ("MUTED", "muted"), ("DIM", "dim"),
+                      ("ACCENT", "accent"), ("SUCCESS", "success"), ("WARNING", "warning")):
+        globals()[name] = src[key]
+    if mode == "dark":
+        BUTTONS["primary"].update({"bg": src["accent"], "hover": src["accent_hover"],
+                                   "press": src["accent_press"], "fg": src["on_accent"],
+                                   "disabled_bg": "#23262e", "disabled_fg": "#5a6172"})
+        BUTTONS["ghost"].update({"bg": "#151821", "hover": "#20242f", "press": "#2a3040",
+                                 "fg": src["text"], "disabled_bg": "#14161d",
+                                 "disabled_fg": "#5a6172"})
+        CARD.update({"bg": src["surface"], "bg_hover": "#171b24", "border": src["border_soft"],
+                     "border_hover": src["border_strong"], "duplicate_border": "#8a4a1c",
+                     "badge_bg": src["accent_soft"], "badge_fg": src["accent_soft_text"]})
+    else:
+        BUTTONS["primary"].update({"bg": src["accent"], "hover": src["accent_hover"],
+                                   "press": src["accent_press"], "fg": src["on_accent"],
+                                   "disabled_bg": "#E5E5EA", "disabled_fg": "#AEAEB2"})
+        BUTTONS["ghost"].update({"bg": "#FFFFFF", "hover": "#F2F2F7", "press": "#E5E5EA",
+                                 "fg": src["text"], "disabled_bg": "#F2F2F7",
+                                 "disabled_fg": "#AEAEB2"})
+        CARD.update({"bg": src["surface"], "bg_hover": "#FAFAFC", "border": src["border"],
+                     "border_hover": src["border_strong"], "duplicate_border": "#FFB38A",
+                     "badge_bg": src["accent_soft"], "badge_fg": src["accent_soft_text"]})
+    return mode
+
+
+def current_mode() -> str:
+    return _MODE
+
 
 # DWMWA_*
 DWMWA_USE_IMMERSIVE_DARK_MODE = 20
@@ -303,7 +388,7 @@ def dark_titlebar(window: tk.Misc) -> None:
             red, green, blue = int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16)
             return red | (green << 8) | (blue << 16)
 
-        attr(DWMWA_USE_IMMERSIVE_DARK_MODE, 0)
+        attr(DWMWA_USE_IMMERSIVE_DARK_MODE, 1 if _MODE == 'dark' else 0)
         attr(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWC_ROUND)
         attr(DWMWA_CAPTION_COLOR, rgb(PALETTE["bg"]))
         attr(DWMWA_BORDER_COLOR, rgb(PALETTE["bg"]))

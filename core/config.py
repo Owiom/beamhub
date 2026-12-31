@@ -63,6 +63,8 @@ DEFAULTS = {
     "game_path": "",
     "enrich_workers": 4,
     "language": "ru",
+    # тема интерфейса: "light" (iOS-стиль) или "dark"
+    "theme": "light",
     # GitHub-репозиторий для обновлений: "владелец/репозиторий"
     "update_repo": "Owiom/beamhub",
     "auto_check_updates": True,
